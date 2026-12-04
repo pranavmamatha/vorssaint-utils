@@ -94,6 +94,7 @@ struct NotchEditorStrings {
         case .downloads: return downloadsSummary
         case .scratchpad: return scratchpadSummary
         case .agents: return agentsSummary
+        case .t3Code: return "Local T3 Code threads, run status, and pending requests."
         case .watch: return watchSummary
         }
     }

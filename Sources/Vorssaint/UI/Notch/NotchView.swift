@@ -583,6 +583,7 @@ struct NotchView: View {
             case .tools: QuickLauncherView(notchSize: pageSize)
             case .scratchpad: NotchScratchpadView(service: service)
             case .agents: NotchAgentsView(size: pageSize)
+            case .t3Code: NotchT3CodeView()
             case .watch: NotchWatchView(size: pageSize)
             }
         }
@@ -818,6 +819,7 @@ extension NotchModule: PanelOrderItem {
         case .tools: return FeatureStrings.notch(language).tools
         case .scratchpad: return FeatureStrings.scratchpad(language).pageTitle
         case .agents: return FeatureStrings.notchAgents(language).title
+        case .t3Code: return "T3 Code"
         case .watch: return FeatureStrings.notchWatch(language).title
         }
     }
