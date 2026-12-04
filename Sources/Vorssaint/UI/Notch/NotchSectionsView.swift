@@ -108,7 +108,7 @@ struct NotchSectionsView: View {
         return Button { service.select(module) } label: {
             VStack(spacing: 6) {
                 if module == .t3Code {
-                    T3CodeLogo(size: 25)
+                    T3CodeWordmark(size: 17).frame(width: 25, height: 25)
                 } else {
                     Image(systemName: module.symbol)
                         .font(.system(size: 22, weight: .medium))

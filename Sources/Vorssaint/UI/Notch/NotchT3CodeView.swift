@@ -43,7 +43,7 @@ struct NotchT3CodeView: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack {
-                T3CodeLogo(size: 20)
+                T3CodeWordmark(size: 13)
                 TextField("Search T3 threads", text: $query)
                     .textFieldStyle(.roundedBorder)
                 Picker("Filter", selection: $filter) {

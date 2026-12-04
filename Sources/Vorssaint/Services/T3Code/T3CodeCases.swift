@@ -18,7 +18,7 @@ struct T3CodeRun: Identifiable, Equatable, Sendable {
         let partial: Bool
     }
 
-    var isActive: Bool { ["queued", "preparing", "starting", "running", "waiting"].contains(status) }
+    var isActive: Bool { ["preparing", "starting", "running", "waiting"].contains(status) }
 
     func duration(at now: Date) -> String {
         guard let start, let stop = end ?? (isActive ? now : nil) else { return "—" }
@@ -45,7 +45,7 @@ struct T3CodeCase: Identifiable, Equatable, Sendable {
 
 struct T3CodeNotchStatus: Equatable, Sendable {
     enum Kind: Equatable, Sendable {
-        case question, approval, waiting, running, starting, queued, finished
+        case question, approval, waiting, running, starting, finished
     }
 
     let kind: Kind
@@ -65,7 +65,6 @@ struct T3CodeNotchStatus: Equatable, Sendable {
             switch active.status {
             case "waiting": kind = .waiting
             case "running": kind = .running
-            case "queued": kind = .queued
             default: kind = .starting
             }
             run = active
@@ -88,7 +87,6 @@ struct T3CodeNotchStatus: Equatable, Sendable {
         case .waiting: return "Waiting"
         case .running: return "Running"
         case .starting: return "Starting"
-        case .queued: return "Queued"
         case .finished: return run?.status.capitalized ?? "Finished"
         }
     }
@@ -123,8 +121,8 @@ enum T3CodeCases {
             ) u ON u.run_id = r.run_id
             """ : ""
         let selection = includeHistory ? "1" : """
-            (r.ordinal = (SELECT MAX(ordinal) FROM orchestration_v2_projection_runs WHERE thread_id = t.thread_id)
-             OR r.status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+            (r.ordinal = (SELECT MAX(ordinal) FROM orchestration_v2_projection_runs WHERE thread_id = t.thread_id AND status <> 'queued')
+             OR r.status IN ('preparing', 'starting', 'running', 'waiting')
              OR julianday(r.completed_at) >= julianday('now', '-1 minute'))
             """
         let sql = """
@@ -137,7 +135,7 @@ enum T3CodeCases {
                    \(includeHistory ? "u.input, u.output, u.partial" : "NULL, NULL, 0")
             FROM orchestration_v2_projection_threads t
             LEFT JOIN projection_projects project ON project.project_id = t.project_id
-            LEFT JOIN orchestration_v2_projection_runs r ON r.thread_id = t.thread_id AND \(selection)
+            LEFT JOIN orchestration_v2_projection_runs r ON r.thread_id = t.thread_id AND r.status <> 'queued' AND \(selection)
             \(usage)
             LEFT JOIN (
                 SELECT thread_id, SUM(kind = 'user_input') AS questions,
