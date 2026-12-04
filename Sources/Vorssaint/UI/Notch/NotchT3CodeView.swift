@@ -95,9 +95,13 @@ struct NotchT3CodeView: View {
                                 .font(.system(size: 12, weight: .medium))
                                 .lineLimit(1)
                             if thread.needsAttention {
-                                Text(requestSummary(thread))
-                                    .foregroundStyle(.orange)
-                                    .lineLimit(1)
+                                HStack(spacing: 5) {
+                                    Text(requestSummary(thread)).lineLimit(1)
+                                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                                        .font(.system(size: 8, weight: .semibold))
+                                        .accessibilityHidden(true)
+                                }
+                                .foregroundStyle(.orange)
                             } else if thread.project != "No project" {
                                 Text(thread.project)
                                     .foregroundStyle(.secondary)
@@ -105,10 +109,6 @@ struct NotchT3CodeView: View {
                             }
                         }
                         Spacer(minLength: 0)
-                        if thread.needsAttention {
-                            Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                                .foregroundStyle(.secondary)
-                        }
                     }
                     .contentShape(Rectangle())
                 }
@@ -119,13 +119,18 @@ struct NotchT3CodeView: View {
                         .foregroundStyle(.secondary)
                         .accessibilityLabel("Elapsed time \(run.duration(at: now))")
                 }
-                if !expanded && threadURL(thread.id) != nil && Self.installedApp != nil {
+                if thread.needsAttention {
+                    Button("Respond in T3") { openThread(thread.id) }
+                        .font(.caption.weight(.semibold))
+                        .fixedSize()
+                        .disabled(threadURL(thread.id) == nil || Self.installedApp == nil)
+                } else if threadURL(thread.id) != nil && Self.installedApp != nil {
                     NotchIconButton(symbol: "arrow.up.right", title: "Open thread in T3 Code") {
                         openThread(thread.id)
                     }
                 }
             }
-            if expanded {
+            if expanded && !thread.prompts.isEmpty {
                 requestDetails(thread)
             }
         }
@@ -175,13 +180,7 @@ struct NotchT3CodeView: View {
                         .textSelection(.enabled)
                 }
             }
-            Button {
-                openThread(thread.id)
-            } label: {
-                Label("Respond in T3 Code", systemImage: "arrow.up.right")
-                    .font(.caption.weight(.semibold))
-            }
-            .disabled(threadURL(thread.id) == nil || Self.installedApp == nil)
+
         }
         .padding(.leading, 23)
         .padding(.bottom, 3)
