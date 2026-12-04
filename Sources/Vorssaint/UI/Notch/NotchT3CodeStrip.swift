@@ -10,7 +10,7 @@ struct NotchT3CodeStrip: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var edgeInset: CGFloat {
-        max(10, geometry.compactActivityEdgeInset(boxHeight: 12, radius: 0))
+        geometry.compactActivityEdgeInset(boxHeight: 14, radius: 0, gap: 14)
     }
 
     var body: some View {
@@ -19,14 +19,14 @@ struct NotchT3CodeStrip: View {
                 if let capsuleSize {
                     Button { service.open(.t3Code) } label: {
                         inline(status)
-                            .padding(.horizontal, 12)
+                            .padding(.horizontal, 16)
                             .frame(width: capsuleSize.width, height: geometry.stripHeight)
                             .contentShape(Rectangle())
                     }
                 } else if geometry.compactActivityUsesFooter {
                     Button { service.open(.t3Code) } label: {
                         inline(status)
-                            .padding(.horizontal, 12)
+                            .padding(.horizontal, 16)
                             .frame(width: geometry.compactActivitySize.width, height: geometry.compactActivityContentHeight)
                             .contentShape(Rectangle())
                     }

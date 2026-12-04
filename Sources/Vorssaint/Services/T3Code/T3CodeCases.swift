@@ -140,8 +140,19 @@ enum T3CodeCases {
             LEFT JOIN (
                 SELECT thread_id, SUM(kind = 'user_input') AS questions,
                        SUM(kind <> 'user_input') AS approvals
-                FROM orchestration_v2_projection_runtime_requests
-                WHERE status = 'pending' GROUP BY thread_id
+                FROM (
+                    SELECT thread_id, kind
+                    FROM orchestration_v2_projection_runtime_requests
+                    WHERE status = 'pending'
+                    UNION ALL
+                    SELECT item.thread_id, 'user_input'
+                    FROM orchestration_v2_projection_runs live
+                    JOIN orchestration_v2_projection_turn_items item
+                      ON item.thread_id = live.thread_id AND item.run_id = live.run_id
+                    WHERE live.status IN ('preparing', 'starting', 'running', 'waiting')
+                      AND item.type = 'secret_request' AND item.status = 'waiting'
+                ) pending
+                GROUP BY thread_id
             ) p ON p.thread_id = t.thread_id
             WHERE t.deleted_at IS NULL
             ORDER BY t.archived_at IS NOT NULL, COALESCE(p.questions, 0) > 0 DESC,

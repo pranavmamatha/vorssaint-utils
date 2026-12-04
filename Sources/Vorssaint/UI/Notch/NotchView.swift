@@ -891,7 +891,11 @@ struct NotchActivityPicker: View {
                 let chosen = activity == selected && combination == nil
                 Button { select(activity) } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: activity.symbol)
+                        if activity == .t3Code {
+                            Text("T3").bold()
+                        } else {
+                            Image(systemName: activity.symbol)
+                        }
                         Text(activity.title(language)).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .font(.system(size: 12, weight: .medium))

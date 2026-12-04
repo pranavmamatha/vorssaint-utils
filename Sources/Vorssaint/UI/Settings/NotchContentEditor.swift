@@ -376,9 +376,15 @@ struct NotchSectionTile: View {
     let side: CGFloat
 
     var body: some View {
-        Image(systemName: module.symbol)
-            .font(.system(size: side * 0.46, weight: .semibold))
-            .foregroundStyle(shown ? module.settingsGlyph : Color.secondary)
+        Group {
+            if module == .t3Code {
+                T3CodeWordmark(size: side * 0.42)
+            } else {
+                Image(systemName: module.symbol)
+                    .font(.system(size: side * 0.46, weight: .semibold))
+                    .foregroundStyle(shown ? module.settingsGlyph : Color.secondary)
+            }
+        }
             .frame(width: side, height: side)
             .background(shown ? module.settingsTint : Color.secondary.opacity(0.14),
                         in: RoundedRectangle(cornerRadius: side * 0.27, style: .continuous))
