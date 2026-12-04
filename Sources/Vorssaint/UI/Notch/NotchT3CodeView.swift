@@ -119,7 +119,7 @@ struct NotchT3CodeView: View {
                         .foregroundStyle(.secondary)
                         .accessibilityLabel("Elapsed time \(run.duration(at: now))")
                 }
-                if !thread.needsAttention && threadURL(thread.id) != nil && Self.installedApp != nil {
+                if !expanded && threadURL(thread.id) != nil && Self.installedApp != nil {
                     NotchIconButton(symbol: "arrow.up.right", title: "Open thread in T3 Code") {
                         openThread(thread.id)
                     }
