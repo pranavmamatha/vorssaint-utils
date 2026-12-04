@@ -7,7 +7,6 @@ struct NotchT3CodeStrip: View {
     @ObservedObject var service: NotchService
     let geometry: NotchGeometry
     var capsuleSize: CGSize?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var edgeInset: CGFloat {
         geometry.compactActivityEdgeInset(boxHeight: 14, radius: 0, gap: 14)
@@ -93,13 +92,8 @@ struct NotchT3CodeStrip: View {
 
     @ViewBuilder private func mark(_ status: T3CodeNotchStatus) -> some View {
         switch status.kind {
-        case .running where !reduceMotion:
-            TimelineView(.animation(minimumInterval: 1.0 / 24)) { context in
-                runner(at: context.date)
-            }
-            .frame(width: 14, height: 14)
         case .running:
-            Image(systemName: "figure.run")
+            NotchT3Runner()
         case .question:
             Image(systemName: "questionmark")
                 .fontWeight(.bold)
@@ -119,6 +113,32 @@ struct NotchT3CodeStrip: View {
             Image(systemName: "xmark")
                 .fontWeight(.bold)
                 .foregroundStyle(.red)
+        }
+    }
+
+}
+
+struct NotchT3Runner: View {
+    var entersFromTrailing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+
+    var body: some View {
+        Group {
+            if reduceMotion {
+                Image(systemName: "figure.run")
+            } else {
+                TimelineView(.animation(minimumInterval: 1.0 / 24)) { context in
+                    runner(at: context.date)
+                }
+            }
+        }
+        .frame(width: 14, height: 14)
+        .offset(x: entersFromTrailing && !reduceMotion && !appeared ? 12 : 0)
+        .opacity(entersFromTrailing && !reduceMotion && !appeared ? 0 : 1)
+        .onAppear {
+            guard entersFromTrailing, !reduceMotion else { return }
+            withAnimation(.easeOut(duration: 0.22)) { appeared = true }
         }
     }
 

@@ -127,27 +127,30 @@ struct NotchT3CodeView: View {
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
     }
 
-    private func statusIcon(_ thread: T3CodeCase, run: T3CodeRun?) -> some View {
-        let symbol: String
-        let label: String
-        let color: Color
-        if thread.questions > 0 {
-            (symbol, label, color) = ("questionmark", "Question needed", .orange)
-        } else if thread.approvals > 0 {
-            (symbol, label, color) = ("hand.raised", "Approval needed", .orange)
+    @ViewBuilder private func statusIcon(_ thread: T3CodeCase, run: T3CodeRun?) -> some View {
+        let (symbol, label, color) = statusAppearance(thread, run: run)
+        if !thread.needsAttention && run?.status == "running" {
+            NotchT3Runner(entersFromTrailing: true)
+                .frame(width: 15)
+                .accessibilityLabel(label)
         } else {
-            switch run?.status {
-            case "completed": (symbol, label, color) = ("checkmark", "Completed", .green)
-            case "waiting": (symbol, label, color) = ("pause", "Waiting", .secondary)
-            case "running": (symbol, label, color) = ("figure.run", "Running", .white)
-            default: (symbol, label, color) = ("hourglass", "Starting", .secondary)
-            }
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(width: 15)
+                .accessibilityLabel(label)
         }
-        return Image(systemName: symbol)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(color)
-            .frame(width: 15)
-            .accessibilityLabel(label)
+    }
+
+    private func statusAppearance(_ thread: T3CodeCase, run: T3CodeRun?) -> (String, String, Color) {
+        if thread.questions > 0 { return ("questionmark", "Question needed", .orange) }
+        if thread.approvals > 0 { return ("hand.raised", "Approval needed", .orange) }
+        switch run?.status {
+        case "completed": return ("checkmark", "Completed", .green)
+        case "waiting": return ("pause", "Waiting", .secondary)
+        case "running": return ("figure.run", "Running", .white)
+        default: return ("hourglass", "Starting", .secondary)
+        }
     }
 
     private func openThread(_ id: String) {
