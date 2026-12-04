@@ -111,8 +111,12 @@ struct NotchT3CodeStrip: View {
             Image(systemName: "pause")
         case .starting:
             Image(systemName: "hourglass")
+        case .finished where status.run?.status == "completed":
+            Image(systemName: "checkmark")
+                .fontWeight(.bold)
+                .foregroundStyle(.green)
         case .finished:
-            Image(systemName: status.run?.status == "completed" ? "checkmark" : "exclamationmark")
+            Image(systemName: "exclamationmark")
                 .fontWeight(.bold)
         }
     }
