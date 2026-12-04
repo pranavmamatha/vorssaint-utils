@@ -101,9 +101,12 @@ struct NotchT3CodeStrip: View {
         case .running:
             Image(systemName: "figure.run")
         case .question:
-            Image(systemName: "questionmark.bubble")
+            Image(systemName: "questionmark")
+                .fontWeight(.bold)
+                .foregroundStyle(.orange)
         case .approval:
             Image(systemName: "hand.raised")
+                .foregroundStyle(.orange)
         case .waiting:
             Image(systemName: "pause")
         case .starting:
