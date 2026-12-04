@@ -70,56 +70,48 @@ struct NotchT3CodeStrip: View {
     }
 
     private func reading(_ status: T3CodeNotchStatus) -> some View {
-        let tint: Color = switch status.kind {
-        case .question: .orange
-        case .approval: .yellow
-        case .running: .green
-        case .waiting: .blue
-        case .starting: .gray
-        case .finished: status.run?.status == "completed" ? .green : .gray
-        }
-        return TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(.periodic(from: .now, by: 1)) { context in
             let duration = status.run?.duration(at: context.date) ?? "—"
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 4) {
-                    mark(status, tint: tint)
+                    mark(status)
                     Text(status.label)
                     if duration != "—" { Text(duration).monospacedDigit() }
                 }
                 .fixedSize()
                 HStack(spacing: 4) {
-                    mark(status, tint: tint)
+                    mark(status)
                     Text(duration == "—" ? status.label : duration).monospacedDigit()
                 }
                 .fixedSize()
-                mark(status, tint: tint)
+                mark(status)
             }
             .font(.system(size: 10, weight: .medium))
             .lineLimit(1)
         }
     }
 
-    private func mark(_ status: T3CodeNotchStatus, tint: Color) -> some View {
-        HStack(spacing: 4) {
-            Circle()
-                .fill(tint)
-                .frame(width: 6, height: 6)
-                .shadow(color: tint.opacity(0.65), radius: 3)
-            if status.kind == .running {
-                if reduceMotion {
-                    Image(systemName: "figure.run")
-                } else {
-                    TimelineView(.animation(minimumInterval: 1.0 / 24)) { context in
-                        runner(at: context.date)
-                    }
-                    .frame(width: 14, height: 14)
-                }
-            } else if status.run?.status == "completed", status.kind == .finished {
-                Image(systemName: "checkmark").fontWeight(.bold)
+    @ViewBuilder private func mark(_ status: T3CodeNotchStatus) -> some View {
+        switch status.kind {
+        case .running where !reduceMotion:
+            TimelineView(.animation(minimumInterval: 1.0 / 24)) { context in
+                runner(at: context.date)
             }
+            .frame(width: 14, height: 14)
+        case .running:
+            Image(systemName: "figure.run")
+        case .question:
+            Image(systemName: "questionmark.bubble")
+        case .approval:
+            Image(systemName: "hand.raised")
+        case .waiting:
+            Image(systemName: "pause")
+        case .starting:
+            Image(systemName: "hourglass")
+        case .finished:
+            Image(systemName: status.run?.status == "completed" ? "checkmark" : "exclamationmark")
+                .fontWeight(.bold)
         }
-        .foregroundStyle(tint)
-        .fixedSize()
     }
 
     private func runner(at date: Date) -> some View {
