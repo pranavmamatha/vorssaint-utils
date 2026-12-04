@@ -11,13 +11,13 @@ struct NotchT3CodeView: View {
     @State private var selectedRequest: String?
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 15)) { context in
+        TimelineView(.periodic(from: .now, by: 1)) { context in
             let cutoff = context.date.addingTimeInterval(-30 * 60)
             let threads = (cases ?? []).filter { thread in
                 !thread.archived && (thread.needsAttention || thread.runs.contains { shows($0, since: cutoff) })
             }
             VStack(alignment: .leading, spacing: 8) {
-                header(usage: threads.flatMap(\.runs).filter { shows($0, since: cutoff) }.compactMap(\.usage))
+                header
                 if !loaded {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if cases == nil {
@@ -28,7 +28,7 @@ struct NotchT3CodeView: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 6) {
                             ForEach(threads) { thread in
-                                threadRow(thread, since: cutoff)
+                                threadRow(thread, since: cutoff, now: context.date)
                             }
                         }
                     }
@@ -51,21 +51,10 @@ struct NotchT3CodeView: View {
         run.isActive || (run.status == "completed" && (run.end ?? .distantPast) >= cutoff)
     }
 
-    private func header(usage: [T3CodeRun.Usage]) -> some View {
+    private var header: some View {
         HStack(spacing: 8) {
             T3CodeWordmark(size: 13)
             Spacer(minLength: 0)
-            if !usage.isEmpty {
-                let input = usage.reduce(0) { $0 + $1.input }
-                let output = usage.reduce(0) { $0 + $1.output }
-                Text("\(input.formatted()) in · \(output.formatted()) out")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .help("Reported token usage for active runs and runs completed in the past 30 minutes")
-                    .accessibilityLabel("Reported token usage, \(input) input and \(output) output")
-            }
             if let app = Self.installedApp {
                 NotchIconButton(symbol: "arrow.up.right.square", title: "Open T3 Code") {
                     NSWorkspace.shared.openApplication(at: app, configuration: .init(), completionHandler: nil)
@@ -74,7 +63,7 @@ struct NotchT3CodeView: View {
         }
     }
 
-    private func threadRow(_ thread: T3CodeCase, since cutoff: Date) -> some View {
+    private func threadRow(_ thread: T3CodeCase, since cutoff: Date, now: Date) -> some View {
         let run = thread.runs.first(where: \.isActive)
             ?? thread.runs.first(where: { shows($0, since: cutoff) })
         let expanded = selectedRequest == thread.id && thread.needsAttention
@@ -106,11 +95,11 @@ struct NotchT3CodeView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                if let usage = run?.usage {
-                    Text("\(usage.input.formatted()) in · \(usage.output.formatted()) out")
+                if let run, run.status == "running", run.start != nil {
+                    Text(run.duration(at: now))
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .help(usage.partial ? "Partial token usage" : "Reported token usage")
+                        .accessibilityLabel("Elapsed time \(run.duration(at: now))")
                 }
                 if threadURL(thread.id) != nil && Self.installedApp != nil {
                     NotchIconButton(symbol: "arrow.up.right", title: "Open thread in T3 Code") {
