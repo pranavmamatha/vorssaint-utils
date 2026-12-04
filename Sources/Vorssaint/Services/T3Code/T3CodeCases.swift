@@ -38,6 +38,7 @@ struct T3CodeCase: Identifiable, Equatable, Sendable {
     let projectID: String
     let project: String
     let runs: [T3CodeRun]
+    let prompts: [String]
 
     var needsAttention: Bool { questions > 0 || approvals > 0 }
     var isActive: Bool { runs.contains(where: \.isActive) }
@@ -125,6 +126,16 @@ enum T3CodeCases {
              OR r.status IN ('preparing', 'starting', 'running', 'waiting')
              OR julianday(r.completed_at) >= julianday('now', '-1 minute'))
             """
+        let prompts = includeHistory ? """
+            (SELECT json_group_array(json_extract(question.value, '$.question'))
+             FROM orchestration_v2_projection_runtime_requests request
+             JOIN orchestration_v2_projection_turn_items item ON item.thread_id = request.thread_id
+                 AND json_extract(item.payload_json, '$.requestId') = request.runtime_request_id
+             JOIN json_each(item.payload_json, '$.questions') question
+             WHERE request.thread_id = t.thread_id AND request.kind = 'user_input'
+                 AND request.status = 'pending' AND item.type = 'user_input_request'
+                 AND json_type(question.value, '$.question') = 'text')
+            """ : "NULL"
         let sql = """
             SELECT t.thread_id, t.title, COALESCE(r.status, 'idle'),
                    COALESCE(p.questions, 0), COALESCE(p.approvals, 0), t.archived_at IS NOT NULL,
@@ -132,7 +143,7 @@ enum T3CodeCases {
                    (julianday(COALESCE(json_extract(r.payload_json, '$.workStartedAt'),
                                        json_extract(r.payload_json, '$.startedAt'))) - 2440587.5) * 86400,
                    (julianday(r.completed_at) - 2440587.5) * 86400,
-                   \(includeHistory ? "u.input, u.output, u.partial" : "NULL, NULL, 0")
+                   \(includeHistory ? "u.input, u.output, u.partial" : "NULL, NULL, 0"), \(prompts)
             FROM orchestration_v2_projection_threads t
             LEFT JOIN projection_projects project ON project.project_id = t.project_id
             LEFT JOIN orchestration_v2_projection_runs r ON r.thread_id = t.thread_id AND r.status <> 'queued' AND \(selection)
@@ -181,11 +192,12 @@ enum T3CodeCases {
             if current?.id != id {
                 if let current { cases.append(current.withRuns(runs)) }
                 runs = []
+                let prompts = string(15).flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? []
                 current = T3CodeCase(id: id, title: title,
                                      questions: Int(sqlite3_column_int(statement, 3)),
                                      approvals: Int(sqlite3_column_int(statement, 4)),
                                      archived: sqlite3_column_int(statement, 5) != 0,
-                                     projectID: projectID, project: project, runs: [])
+                                     projectID: projectID, project: project, runs: [], prompts: prompts)
             }
             if let runID = string(8) {
                 let reported = sqlite3_column_type(statement, 12) != SQLITE_NULL
@@ -206,6 +218,6 @@ enum T3CodeCases {
 private extension T3CodeCase {
     func withRuns(_ runs: [T3CodeRun]) -> Self {
         Self(id: id, title: title, questions: questions, approvals: approvals,
-             archived: archived, projectID: projectID, project: project, runs: runs)
+             archived: archived, projectID: projectID, project: project, runs: runs, prompts: prompts)
     }
 }
