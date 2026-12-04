@@ -78,11 +78,12 @@ struct NotchT3CodeView: View {
     private func threadRow(_ thread: T3CodeCase, since cutoff: Date, now: Date) -> some View {
         let run = thread.runs.first(where: \.isActive)
             ?? thread.runs.first(where: { shows($0, since: cutoff) })
-        let expanded = selectedRequest == thread.id && thread.needsAttention
+        let canExpand = thread.needsAttention && !thread.prompts.isEmpty
+        let expanded = selectedRequest == thread.id && canExpand
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Button {
-                    if thread.needsAttention {
+                    if canExpand {
                         selectedRequest = expanded ? nil : thread.id
                     } else {
                         openThread(thread.id)
@@ -97,9 +98,11 @@ struct NotchT3CodeView: View {
                             if thread.needsAttention {
                                 HStack(spacing: 5) {
                                     Text(requestSummary(thread)).lineLimit(1)
-                                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                                        .font(.system(size: 8, weight: .semibold))
-                                        .accessibilityHidden(true)
+                                    if canExpand {
+                                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                                            .font(.system(size: 8, weight: .semibold))
+                                            .accessibilityHidden(true)
+                                    }
                                 }
                                 .foregroundStyle(.orange)
                             } else if thread.project != "No project" {
@@ -130,7 +133,7 @@ struct NotchT3CodeView: View {
                     }
                 }
             }
-            if expanded && !thread.prompts.isEmpty {
+            if expanded {
                 requestDetails(thread)
             }
         }
