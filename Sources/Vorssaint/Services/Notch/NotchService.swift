@@ -746,7 +746,7 @@ final class NotchService: ObservableObject {
             let name = NotchDownloadService.shared.items.first { $0.active && !$0.completed }?.name
             return geometry.compactDownloadGeometry(wing: NotchDownloadSupport.compactWing(for: name, in: geometry))
         case .agents: return geometry.compactAgentGeometry(wing: agentStripWing(in: geometry))
-        case .t3Code: return geometry.compactAgentGeometry(wing: 77, allowsFooter: true)
+        case .t3Code: return geometry.compactAgentGeometry(wing: 80, allowsFooter: true)
         case .watch: return geometry.compactWatchGeometry(wing: watchStripWing(in: geometry))
         case .calendar:
             let showsJoin = calendarStripShowsJoin
@@ -1193,7 +1193,7 @@ final class NotchService: ObservableObject {
                                                          focus: NotchAgentSupport.limitFocus(), now: Date())
             return layout.agentSurface(reading: reading, working: working, geometry: geometry)
         case .t3Code:
-            return layout.surface(content: 84, maximum: 144, geometry: geometry)
+            return layout.surface(content: 134, maximum: 184, geometry: geometry)
         case .calendar:
             guard let countdown = NotchCalendarService.shared.countdown else { return geometry.restingSize(showsContent: false) }
             let showsJoin = NotchCalendarSupport.showsJoinButton(for: countdown)
@@ -1265,7 +1265,7 @@ final class NotchService: ObservableObject {
         t3CodePolling = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 let status = await Task.detached(priority: .utility) {
-                    T3CodeNotchStatus(cases: T3CodeCases.read() ?? [])
+                    T3CodeNotchStatus(cases: T3CodeCases.read(includeHistory: false) ?? [])
                 }.value
                 guard !Task.isCancelled, let self else { return }
                 if self.t3CodeStatus != status {
