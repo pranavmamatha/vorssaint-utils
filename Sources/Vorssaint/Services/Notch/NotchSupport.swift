@@ -840,7 +840,7 @@ enum NotchMusicStripLayout {
 }
 
 enum NotchCompactActivity: String, Identifiable {
-    case timer, watch, downloads, agents, calendar, music, keepAwake
+    case timer, watch, downloads, agents, calendar, music, keepAwake, t3Code
 
     var id: String { rawValue }
 
@@ -850,6 +850,7 @@ enum NotchCompactActivity: String, Identifiable {
         case .watch: return FeatureStrings.notchWatch(language).title
         case .downloads: return FeatureStrings.notchFiles(language).downloadsTitle
         case .agents: return FeatureStrings.notchAgents(language).title
+        case .t3Code: return "T3 Code"
         case .calendar: return FeatureStrings.notchCalendar(language).title
         case .music: return FeatureStrings.notch(language).music
         case .keepAwake: return Strings.localized(language).keepAwakeTitle
@@ -863,6 +864,7 @@ enum NotchCompactActivity: String, Identifiable {
         case .watch: return .watch
         case .downloads: return .downloads
         case .agents: return .agents
+        case .t3Code: return .t3Code
         case .calendar: return .calendar
         case .music: return .music
         case .keepAwake: return .controls
@@ -2586,14 +2588,14 @@ struct NotchGeometry: Equatable {
     /// A working agent keeps its mark and one reading beside the camera,
     /// never below it, like the timer. Both wings take the width the reading
     /// needs, so a short one leaves no band of empty black at the ends.
-    func compactAgentGeometry(wing: CGFloat) -> NotchGeometry {
+    func compactAgentGeometry(wing: CGFloat, allowsFooter: Bool = false) -> NotchGeometry {
         var compact = self
         let room = compactSideRoom ?? 0
         let fitted = min(NotchAgentSupport.stripWingRange.upperBound,
                          max(NotchAgentSupport.stripWingRange.lowerBound, wing.isFinite ? wing.rounded(.up) : 0))
         compact.compactSideRoom = room.isFinite && room >= NotchAgentSupport.stripWingRange.lowerBound ? min(fitted, room) : 0
         compact.minimumCompactWidth = cameraWidth + fitted * 2
-        compact.allowsActivityFooter = false
+        compact.allowsActivityFooter = allowsFooter
         return compact
     }
     /// A watched area keeps its mark and its reading beside the camera,

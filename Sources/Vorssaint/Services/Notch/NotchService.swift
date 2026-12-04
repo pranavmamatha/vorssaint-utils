@@ -156,6 +156,8 @@ final class NotchService: ObservableObject {
     /// The gallery's first visible row; the rows above it have stepped away.
     @Published private(set) var sectionRow = 0
     @Published private(set) var modules: [NotchModule] = []
+    @Published private(set) var t3CodeStatus: T3CodeNotchStatus?
+    private var t3CodePolling: Task<Void, Never>?
     @Published private(set) var notice: NotchNotice?
     @Published private(set) var noticeExpanded = false
     /// A compact notice stays drawn while the island closes around it.
@@ -615,14 +617,16 @@ final class NotchService: ObservableObject {
     }
 
     var compactActivity: NotchCompactActivity? {
+        if t3CodeStatus?.needsAttention == true { return .t3Code }
         // A new song waiting for its notice is not drawn yet.
-        activitySelection.current(available: awaitsTrackNotice ? compactActivities.filter { $0 != .music } : compactActivities)
+        return activitySelection.current(available: awaitsTrackNotice ? compactActivities.filter { $0 != .music } : compactActivities)
     }
 
     var compactActivities: [NotchCompactActivity] {
-        NotchSupport.compactActivities(timer: hasTimerActivity, watch: hasWatchActivity, downloads: hasDownloadActivity,
+        let activities = NotchSupport.compactActivities(timer: hasTimerActivity, watch: hasWatchActivity, downloads: hasDownloadActivity,
                                       agents: hasAgentActivity, calendar: hasCalendarActivity,
                                       music: hasMusicActivity, keepAwake: hasKeepAwakeActivity)
+        return t3CodeStatus == nil ? activities : [.t3Code] + activities
     }
 
     var showsCompactActivityPicker: Bool {
@@ -742,6 +746,7 @@ final class NotchService: ObservableObject {
             let name = NotchDownloadService.shared.items.first { $0.active && !$0.completed }?.name
             return geometry.compactDownloadGeometry(wing: NotchDownloadSupport.compactWing(for: name, in: geometry))
         case .agents: return geometry.compactAgentGeometry(wing: agentStripWing(in: geometry))
+        case .t3Code: return geometry.compactAgentGeometry(wing: 77, allowsFooter: true)
         case .watch: return geometry.compactWatchGeometry(wing: watchStripWing(in: geometry))
         case .calendar:
             let showsJoin = calendarStripShowsJoin
@@ -1187,6 +1192,8 @@ final class NotchService: ObservableObject {
                                                          display: NotchAgentSupport.limitDisplay(),
                                                          focus: NotchAgentSupport.limitFocus(), now: Date())
             return layout.agentSurface(reading: reading, working: working, geometry: geometry)
+        case .t3Code:
+            return layout.surface(content: 84, maximum: 144, geometry: geometry)
         case .calendar:
             guard let countdown = NotchCalendarService.shared.countdown else { return geometry.restingSize(showsContent: false) }
             let showsJoin = NotchCalendarSupport.showsJoinButton(for: countdown)
@@ -1252,6 +1259,30 @@ final class NotchService: ObservableObject {
         running ? islandWindowIDs : []
     }
 
+    private func syncT3CodePolling() {
+        guard modules.contains(.t3Code) else { stopT3CodePolling(); return }
+        guard t3CodePolling == nil else { return }
+        t3CodePolling = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                let status = await Task.detached(priority: .utility) {
+                    T3CodeNotchStatus(cases: T3CodeCases.read() ?? [])
+                }.value
+                guard !Task.isCancelled, let self else { return }
+                if self.t3CodeStatus != status {
+                    self.t3CodeStatus = status
+                    self.refreshPresentation()
+                }
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
+    private func stopT3CodePolling() {
+        t3CodePolling?.cancel()
+        t3CodePolling = nil
+        if t3CodeStatus != nil { t3CodeStatus = nil }
+    }
+
     func syncWithPreferences() {
         preferenceSyncWork?.cancel(); preferenceSyncWork = nil
         guard NotchSupport.isEnabled() else { stop(); return }
@@ -1281,6 +1312,7 @@ final class NotchService: ObservableObject {
         // the lid is closed does not start and stop them all again.
         guard screenIndex(in: NSScreen.screens) != nil else { withdrawFromMissingScreen(); return }
         refreshModules()
+        syncT3CodePolling()
         homeControls = NotchSupport.controls()
         NotchDownloadService.shared.syncWithPreferences()
         NotchCalendarService.shared.syncWithPreferences()
@@ -1371,6 +1403,7 @@ final class NotchService: ObservableObject {
     }
 
     func stop(restoreCapture: Bool = true) {
+        stopT3CodePolling()
         preferenceSyncWork?.cancel(); preferenceSyncWork = nil
         hotkey.unregister()
         if shortcutRegistrationFailed { shortcutRegistrationFailed = false }
@@ -1399,6 +1432,7 @@ final class NotchService: ObservableObject {
     }
 
     private func tearDownPresentation() {
+        stopT3CodePolling()
         cancelRelocation()
         screenRefreshWork?.cancel(); screenRefreshWork = nil
         stopAppFullscreenMonitoring()

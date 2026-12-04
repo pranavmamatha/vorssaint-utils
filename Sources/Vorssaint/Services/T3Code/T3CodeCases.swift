@@ -16,6 +16,34 @@ struct T3CodeCase: Identifiable, Equatable, Sendable {
     var isActive: Bool { ["queued", "preparing", "starting", "running", "waiting"].contains(status) }
 }
 
+enum T3CodeNotchStatus: Equatable, Sendable {
+    case question, approval, waiting, running, starting, queued
+
+    init?(cases: [T3CodeCase]) {
+        let open = cases.filter { !$0.archived }
+        if open.contains(where: { $0.questions > 0 }) { self = .question }
+        else if open.contains(where: { $0.approvals > 0 }) { self = .approval }
+        else if open.contains(where: { $0.status == "waiting" }) { self = .waiting }
+        else if open.contains(where: { $0.status == "running" }) { self = .running }
+        else if open.contains(where: { ["preparing", "starting"].contains($0.status) }) { self = .starting }
+        else if open.contains(where: { $0.status == "queued" }) { self = .queued }
+        else { return nil }
+    }
+
+    var needsAttention: Bool { self == .question || self == .approval }
+
+    var label: String {
+        switch self {
+        case .question: return "Question"
+        case .approval: return "Approval"
+        case .waiting: return "Waiting"
+        case .running: return "Running"
+        case .starting: return "Starting"
+        case .queued: return "Queued"
+        }
+    }
+}
+
 enum T3CodeCases {
     private static let dataDirectory = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".t3/userdata", isDirectory: true)
