@@ -16,6 +16,8 @@ struct NotchT3CodeView: View {
             let threads = (cases ?? []).filter { thread in
                 !thread.archived && (thread.needsAttention || thread.runs.contains { shows($0, since: cutoff) })
             }
+            let pending = threads.filter(\.needsAttention)
+            let activity = threads.filter { !$0.needsAttention }
             VStack(alignment: .leading, spacing: 8) {
                 header
                 if !loaded {
@@ -27,10 +29,20 @@ struct NotchT3CodeView: View {
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 6) {
-                            ForEach(threads) { thread in
-                                threadRow(thread, since: cutoff, now: context.date)
+                            if !pending.isEmpty {
+                                listHeading("Needs a response")
+                                ForEach(pending) { thread in
+                                    threadRow(thread, since: cutoff, now: context.date)
+                                }
+                            }
+                            if !activity.isEmpty {
+                                if !pending.isEmpty { listHeading("Activity").padding(.top, 4) }
+                                ForEach(activity) { thread in
+                                    threadRow(thread, since: cutoff, now: context.date)
+                                }
                             }
                         }
+                        .padding(.bottom, 8)
                     }
                 }
             }
@@ -82,9 +94,15 @@ struct NotchT3CodeView: View {
                             Text(thread.title.isEmpty ? "Untitled thread" : thread.title)
                                 .font(.system(size: 12, weight: .medium))
                                 .lineLimit(1)
-                            Text(thread.project)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                            if thread.needsAttention {
+                                Text(requestSummary(thread))
+                                    .foregroundStyle(.orange)
+                                    .lineLimit(1)
+                            } else if thread.project != "No project" {
+                                Text(thread.project)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
                         }
                         Spacer(minLength: 0)
                         if thread.needsAttention {
@@ -101,30 +119,72 @@ struct NotchT3CodeView: View {
                         .foregroundStyle(.secondary)
                         .accessibilityLabel("Elapsed time \(run.duration(at: now))")
                 }
-                if threadURL(thread.id) != nil && Self.installedApp != nil {
+                if !thread.needsAttention && threadURL(thread.id) != nil && Self.installedApp != nil {
                     NotchIconButton(symbol: "arrow.up.right", title: "Open thread in T3 Code") {
                         openThread(thread.id)
                     }
                 }
             }
             if expanded {
-                if thread.questions > 0 {
-                    Text("\(thread.questions) pending question(s)").foregroundStyle(.orange)
-                    ForEach(Array(thread.prompts.enumerated()), id: \.offset) { _, prompt in
-                        Text(prompt).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                if thread.approvals > 0 {
-                    Text("\(thread.approvals) pending approval(s)").foregroundStyle(.orange)
-                }
-                Button("Open in T3 Code to respond") { openThread(thread.id) }
-                    .disabled(threadURL(thread.id) == nil || Self.installedApp == nil)
+                requestDetails(thread)
             }
         }
         .font(.caption)
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func listHeading(_ title: String) -> some View {
+        Text(title)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func requestSummary(_ thread: T3CodeCase) -> String {
+        var parts: [String] = []
+        if thread.questions > 0 {
+            if thread.prompts.isEmpty {
+                parts.append(thread.questions == 1 ? "Input requested" : "\(thread.questions) input requests")
+            } else {
+                let count = thread.prompts.count
+                parts.append(count == 1 ? "1 question" : "\(count) questions")
+            }
+        }
+        if thread.approvals > 0 {
+            parts.append(thread.approvals == 1 ? "1 approval" : "\(thread.approvals) approvals")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func requestDetails(_ thread: T3CodeCase) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Divider().overlay(.white.opacity(0.12))
+            ForEach(Array(thread.prompts.enumerated()), id: \.offset) { index, prompt in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if thread.prompts.count > 1 {
+                        Text("\(index + 1).")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                    Text(prompt)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+            }
+            Button {
+                openThread(thread.id)
+            } label: {
+                Label("Respond in T3 Code", systemImage: "arrow.up.right")
+                    .font(.caption.weight(.semibold))
+            }
+            .disabled(threadURL(thread.id) == nil || Self.installedApp == nil)
+        }
+        .padding(.leading, 23)
+        .padding(.bottom, 3)
     }
 
     @ViewBuilder private func statusIcon(_ thread: T3CodeCase, run: T3CodeRun?) -> some View {
