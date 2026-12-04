@@ -116,8 +116,9 @@ struct NotchT3CodeStrip: View {
                 .fontWeight(.bold)
                 .foregroundStyle(.green)
         case .finished:
-            Image(systemName: "exclamationmark")
+            Image(systemName: "xmark")
                 .fontWeight(.bold)
+                .foregroundStyle(.red)
         }
     }
 
